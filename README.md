@@ -42,6 +42,9 @@ npm run client               # App -> http://localhost:5173
 
 > **Warning:** `npm run seed` deletes all ShopEZ application collections in the configured database before inserting demo data. Do not run it against a database containing data you want to keep.
 
+## Deployment
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the Render Blueprint and Atlas setup steps.
+
 ## Demo logins (after `npm run seed`)
 | Role | Email | Password |
 |---|---|---|

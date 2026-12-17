@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
+const path = require('path');
 const { notFound, errorHandler } = require('./middleware/error');
 
 const app = express();
@@ -18,6 +19,17 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/seller', require('./routes/seller'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/delivery', require('./routes/delivery'));
+
+if (process.env.NODE_ENV === 'production') {
+  const clientBuild = path.resolve(__dirname, '../../client/dist');
+  app.use(express.static(clientBuild));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(clientBuild, 'index.html'), (err) => {
+      if (err) next(err);
+    });
+  });
+}
 
 app.use(notFound);
 app.use(errorHandler);

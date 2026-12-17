@@ -5,7 +5,7 @@ const connectDB = require('./config/db');
 const PORT = process.env.PORT || 5000;
 
 connectDB()
-  .then(() => app.listen(PORT, () => console.log(`ShopEZ API running on http://localhost:${PORT}`)))
+  .then(() => app.listen(PORT, '0.0.0.0', () => console.log(`ShopEZ API running on port ${PORT}`)))
   .catch((err) => {
     console.error('Failed to start server:', err.message);
     process.exit(1);
