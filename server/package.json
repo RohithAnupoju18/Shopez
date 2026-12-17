@@ -1,6 +1,7 @@
 {
   "name": "shopez-server",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "ShopEZ - E-commerce & Inventory Management System (API)",
   "main": "src/server.js",
   "scripts": {

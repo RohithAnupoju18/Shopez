@@ -72,7 +72,9 @@ npm run build --prefix client
 
 ## GitHub contribution and security docs
 - See [CONTRIBUTING.md](./CONTRIBUTING.md) for local development and validation steps.
+- See [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) for community standards.
 - See [SECURITY.md](./SECURITY.md) for privately reporting security issues.
+- See [LICENSE](./LICENSE) for the MIT license terms.
 
 ## Project structure
 ```
