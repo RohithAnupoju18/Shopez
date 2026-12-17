@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import api, { errMsg, money } from '../../api.js';
 import Loader from '../../components/Loader.jsx';
@@ -7,14 +7,36 @@ const empty = { name: '', brand: '', description: '', price: '', mrp: '', stock:
 
 export default function SellerProducts() {
   const [products, setProducts] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [categories, setCategories] = useState([]);
+  const [categoriesError, setCategoriesError] = useState('');
   const [form, setForm] = useState(null);
   const [editId, setEditId] = useState(null);
   const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const uploadInputRef = useRef(null);
 
-  const load = () => api.get('/seller/products', { params: { search } }).then((r) => setProducts(r.data));
-  useEffect(() => { load(); api.get('/categories').then((r) => setCategories(r.data)); }, []); // eslint-disable-line
+  const load = async () => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const { data } = await api.get('/seller/products', { params: { search } });
+      setProducts(data);
+      setSelectedIds((current) => current.filter((id) => data.some((product) => product._id === id)));
+    } catch (err) {
+      setLoadError(errMsg(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    load();
+    api.get('/categories')
+      .then((r) => setCategories(r.data))
+      .catch((err) => setCategoriesError(errMsg(err)));
+  }, []); // eslint-disable-line
 
   const openNew = () => { setEditId(null); setForm({ ...empty, category: categories[0]?._id || '' }); };
   const openEdit = (p) => {
@@ -41,7 +63,42 @@ export default function SellerProducts() {
     } catch (err) { toast.error(errMsg(err)); }
   };
 
-  const toggle = async (p) => { await api.put(`/seller/products/${p._id}`, { isActive: !p.isActive }); load(); };
+  const toggle = async (p) => {
+    try {
+      await api.put(`/seller/products/${p._id}`, { isActive: !p.isActive });
+      await load();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  };
+  const remove = async (p) => {
+    if (!window.confirm(`Permanently delete "${p.name}"? This cannot be undone. Products with order history cannot be deleted.`)) return;
+    try {
+      await api.delete(`/seller/products/${p._id}`);
+      toast.success('Product deleted');
+      await load();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  };
+  const removeSelected = async () => {
+    if (!selectedIds.length || !window.confirm(`Permanently delete ${selectedIds.length} selected product(s)? Products with order history will be kept.`)) return;
+    try {
+      const { data } = await api.post('/seller/products/bulk-delete', { ids: selectedIds });
+      setSelectedIds(data.blockedProducts.map((p) => p.id));
+      if (data.deleted) toast.success(`${data.deleted} product(s) deleted`);
+      if (data.blockedProducts.length) {
+        toast.info(`${data.blockedProducts.length} product(s) kept because they have order history. Deactivate them instead.`);
+      }
+      await load();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  };
+  const allSelected = Array.isArray(products) && products.length > 0 && products.every((p) => selectedIds.includes(p._id));
+  const toggleSelected = (id) => setSelectedIds((current) => (
+    current.includes(id) ? current.filter((selectedId) => selectedId !== id) : [...current, id]
+  ));
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const uploadJson = async (e) => {
@@ -85,17 +142,26 @@ export default function SellerProducts() {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
-  if (!products) return <Loader />;
+  if (!products && loading) return <Loader />;
+  if (!products) return (
+    <div className="alert alert-danger" role="alert">
+      <div>Could not load your products: {loadError || 'Unknown error'}</div>
+      <button type="button" className="btn btn-sm btn-outline-danger mt-2" onClick={load}>Retry</button>
+    </div>
+  );
   return (
     <>
+      {loadError && <div className="alert alert-warning" role="alert">Could not refresh products: {loadError}</div>}
+      {categoriesError && <div className="alert alert-warning" role="alert">Could not load product categories: {categoriesError}</div>}
       <div className="d-flex justify-content-between mb-3 flex-wrap gap-2">
         <h4>My products</h4>
         <div className="d-flex gap-2">
           <input className="form-control" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && load()} />
-          <label className={`btn btn-outline-dark text-nowrap mb-0 ${uploading ? 'disabled' : ''}`}>
+          {selectedIds.length > 0 && <button className="btn btn-outline-danger text-nowrap" onClick={removeSelected}>Delete selected ({selectedIds.length})</button>}
+          <button type="button" className="btn btn-outline-dark text-nowrap" disabled={uploading} onClick={() => uploadInputRef.current?.click()}>
             {uploading ? 'Uploading…' : 'Upload JSON'}
-            <input type="file" accept=".json,application/json" hidden disabled={uploading} onChange={uploadJson} />
-          </label>
+          </button>
+          <input ref={uploadInputRef} type="file" accept=".json,application/json" className="visually-hidden" tabIndex={-1} aria-hidden="true" disabled={uploading} onChange={uploadJson} />
           <button type="button" className="btn btn-outline-secondary text-nowrap" disabled={!categories.length} onClick={downloadTemplate}>JSON template</button>
           <button className="btn btn-warning text-nowrap" onClick={openNew}>+ Add product</button>
         </div>
@@ -106,6 +172,7 @@ export default function SellerProducts() {
         <ul className="mb-1">{categories.map((c) => <li key={c._id}>{c.name}: <code>{c._id}</code></li>)}</ul>
         <p className="mb-0">Each product is added to your seller account. Uploads are limited to 500 products per file; duplicate SKUs are rejected.</p>
       </details>
+      <p className="small text-muted">Select products to delete multiple at once. Products with order history cannot be permanently deleted.</p>
 
       {form && (
         <form className="card mb-4" onSubmit={submit}><div className="card-body">
@@ -135,10 +202,14 @@ export default function SellerProducts() {
       )}
 
       <div className="table-responsive card"><table className="table table-hover align-middle mb-0">
-        <thead><tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
+        <thead><tr>
+          <th><input type="checkbox" className="form-check-input" aria-label="Select all products" checked={allSelected} onChange={() => setSelectedIds(allSelected ? [] : products.map((p) => p._id))} /></th>
+          <th></th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th></th>
+        </tr></thead>
         <tbody>
           {products.map((p) => (
             <tr key={p._id}>
+              <td><input type="checkbox" className="form-check-input" aria-label={`Select ${p.name}`} checked={selectedIds.includes(p._id)} onChange={() => toggleSelected(p._id)} /></td>
               <td><img src={p.images[0]} width="44" height="44" className="rounded" style={{ objectFit: 'cover' }} alt="" /></td>
               <td>{p.name}<div className="small text-muted">{p.brand}</div></td>
               <td>{p.category?.name}</td><td>{money(p.price)}</td>
@@ -146,11 +217,12 @@ export default function SellerProducts() {
               <td>{p.isActive ? <span className="badge bg-success">Active</span> : <span className="badge bg-secondary">Inactive</span>}</td>
               <td className="text-end text-nowrap">
                 <button className="btn btn-sm btn-outline-dark me-1" onClick={() => openEdit(p)}>Edit</button>
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => toggle(p)}>{p.isActive ? 'Deactivate' : 'Activate'}</button>
+                <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => toggle(p)}>{p.isActive ? 'Deactivate' : 'Activate'}</button>
+                <button className="btn btn-sm btn-outline-danger" onClick={() => remove(p)}>Delete</button>
               </td>
             </tr>
           ))}
-          {products.length === 0 && <tr><td colSpan="7" className="text-center text-muted py-4">No products yet.</td></tr>}
+          {products.length === 0 && <tr><td colSpan="8" className="text-center text-muted py-4">No products yet.</td></tr>}
         </tbody>
       </table></div>
     </>

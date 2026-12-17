@@ -2,11 +2,11 @@ import { NavLink, Outlet } from 'react-router-dom';
 
 const MENUS = {
   seller: [
-    ['/seller', 'Dashboard', true], ['/seller/products', 'My Products'], ['/seller/inventory', 'Inventory & Stock'],
+    ['/seller', 'Dashboard', true], ['/seller/products', 'My Products'], ['/seller/coupons', 'Coupons'], ['/seller/inventory', 'Inventory & Stock'],
     ['/seller/orders', 'Orders & Returns'], ['/seller/earnings', 'Earnings'], ['/seller/profile', 'Shop Profile'],
   ],
   admin: [
-    ['/admin', 'Dashboard', true], ['/admin/users', 'Users'], ['/admin/sellers', 'Sellers'], ['/admin/catalog', 'Products & Categories'],
+    ['/admin', 'Dashboard', true], ['/admin/users', 'Users'], ['/admin/sellers', 'Sellers'], ['/admin/catalog', 'Products & Categories'], ['/admin/coupons', 'Coupons'],
     ['/admin/inventory', 'Inventory'], ['/admin/orders', 'Orders & Delivery'], ['/admin/banners', 'Banners'],
     ['/admin/finance', 'Commissions & Payouts'], ['/admin/reports', 'Reports'],
   ],

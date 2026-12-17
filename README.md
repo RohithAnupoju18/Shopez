@@ -7,9 +7,9 @@ A full-stack web app connecting **customers, sellers, administrators and deliver
 ## Features
 **Customer:** register/login, browse & search products, category / price / stock filters, sorting, pagination, product details with variants, cart, wishlist, checkout (COD / simulated online), order history & tracking timeline, cancel orders, return requests, profile + multiple addresses, notifications.
 
-**Seller:** approval-based onboarding, product CRUD with variants, price & stock management, reorder points, low-stock alerts, stock logs, order fulfilment (confirm → pack), return approval, earnings & payouts, dashboard with charts.
+**Seller:** approval-based onboarding, product CRUD with variants, price & stock management, bulk JSON upload and selected-product deletion, seller-specific coupon codes, safe product deletion (products with order history must be deactivated), reorder points, low-stock alerts, stock logs, order fulfilment (confirm → pack), return approval, earnings & payouts, dashboard with charts.
 
-**Admin:** dashboard & analytics (MongoDB aggregation), users, seller approval + per-seller commission, products & categories, inventory monitoring, orders + delivery-partner assignment, banners, platform settings (commission, shipping, return window), payouts, sales reports (CSV export).
+**Admin:** dashboard & analytics (MongoDB aggregation), users, seller approval + per-seller commission, products & categories, inventory monitoring, orders + delivery-partner assignment, platform-wide coupon codes, banners, platform settings (commission, shipping, return window), payouts, sales reports (CSV export).
 
 **Delivery partner:** assigned deliveries, pickup, **OTP-verified** delivery and return pickup (COD amount shown).
 
@@ -17,6 +17,8 @@ A full-stack web app connecting **customers, sellers, administrators and deliver
 Approved sellers can open **My Products → Upload JSON** and select a JSON file containing an array of products. The **JSON template** button downloads an example with a valid category ID. Each item requires a name, unique SKU, non-negative numeric price, and an existing category ID or exact category name. Stock and reorder point must be non-negative integers; image URLs and variants are optional. Uploads accept up to 500 products and are assigned to the signed-in seller.
 
 Account mobile numbers must be 10-digit Indian numbers starting with 6–9. Delivery-address mobile numbers use the same format, and pincodes must be six digits.
+
+Admins can issue platform coupons; approved sellers can issue coupons that apply only to their own products. Coupons support percentage or fixed discounts, minimum spend, optional percentage discount caps, start/expiry times, and optional usage limits. Customers can apply one coupon at checkout. Seller-issued discounts reduce the issuing seller's payout; platform coupon discounts are funded by the platform.
 
 ## Prerequisites
 - Node.js 18+
@@ -42,8 +44,7 @@ npm run client               # App -> http://localhost:5173
 
 > **Warning:** `npm run seed` deletes all ShopEZ application collections in the configured database before inserting demo data. Do not run it against a database containing data you want to keep.
 
-## Deployment
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the Render Blueprint and Atlas setup steps.
+The API health endpoint (`/api/health`) reports whether MongoDB is connected. The storefront loads products from the configured database; an empty product collection appears as an empty catalog.
 
 ## Demo logins (after `npm run seed`)
 | Role | Email | Password |

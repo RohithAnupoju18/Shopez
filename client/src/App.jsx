@@ -15,6 +15,7 @@ import OrderDetail from './pages/OrderDetail.jsx';
 import Wishlist from './pages/Wishlist.jsx';
 import Profile from './pages/Profile.jsx';
 import Notifications from './pages/Notifications.jsx';
+import CouponManager from './pages/CouponManager.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 
@@ -44,6 +45,11 @@ function Storefront({ children }) {
   return children;
 }
 
+function SellerPanelLayout() {
+  const { user } = useAuth();
+  return <DashboardLayout key={user?._id} role="seller" />;
+}
+
 export default function App() {
   const customer = (el) => <ProtectedRoute roles={['customer']}>{el}</ProtectedRoute>;
   return (
@@ -64,9 +70,10 @@ export default function App() {
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
 
-        <Route path="/seller" element={<ProtectedRoute roles={['seller']}><DashboardLayout role="seller" /></ProtectedRoute>}>
+        <Route path="/seller" element={<ProtectedRoute roles={['seller']}><SellerPanelLayout /></ProtectedRoute>}>
           <Route index element={<SellerDashboard />} />
           <Route path="products" element={<SellerProducts />} />
+          <Route path="coupons" element={<CouponManager role="seller" />} />
           <Route path="inventory" element={<SellerInventory />} />
           <Route path="orders" element={<SellerOrders />} />
           <Route path="earnings" element={<SellerEarnings />} />
@@ -78,6 +85,7 @@ export default function App() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="sellers" element={<AdminSellers />} />
           <Route path="catalog" element={<AdminCatalog />} />
+          <Route path="coupons" element={<CouponManager role="admin" />} />
           <Route path="inventory" element={<AdminInventory />} />
           <Route path="orders" element={<AdminOrders />} />
           <Route path="banners" element={<AdminBanners />} />

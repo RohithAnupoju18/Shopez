@@ -41,12 +41,16 @@ async function createPayouts(order) {
   for (const [sellerId, gross] of Object.entries(bySeller)) {
     const seller = await Seller.findOne({ user: sellerId });
     const rate = seller && seller.commissionRate != null ? seller.commissionRate : settings.commissionRate;
-    const commission = +(gross * rate / 100).toFixed(2);
+    const sellerDiscount = order.coupon?.scope === 'seller' && String(order.coupon.seller) === sellerId
+      ? Math.min(order.coupon.discountAmount || 0, gross)
+      : 0;
+    const adjustedGross = +(gross - sellerDiscount).toFixed(2);
+    const commission = +(adjustedGross * rate / 100).toFixed(2);
     await Payout.create({
-      seller: sellerId, order: order._id, gross, commissionRate: rate, commission,
-      amount: +(gross - commission).toFixed(2),
+      seller: sellerId, order: order._id, gross: adjustedGross, commissionRate: rate, commission,
+      amount: +(adjustedGross - commission).toFixed(2),
     });
-    await notify(sellerId, 'Earnings added', `Order #${String(order._id).slice(-6).toUpperCase()} delivered. Net earning ₹${(gross - commission).toFixed(2)}.`, 'payout', '/seller/earnings');
+    await notify(sellerId, 'Earnings added', `Order #${String(order._id).slice(-6).toUpperCase()} delivered. Net earning ₹${(adjustedGross - commission).toFixed(2)}.`, 'payout', '/seller/earnings');
   }
 }
 

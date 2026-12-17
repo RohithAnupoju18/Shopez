@@ -39,6 +39,7 @@ export default function OrderDetail() {
             ))}
             <hr />
             <div className="d-flex justify-content-between"><span>Items</span><span>{money(order.itemsTotal)}</span></div>
+            {order.discountTotal > 0 && <div className="d-flex justify-content-between text-success"><span>Coupon {order.coupon?.code}</span><span>-{money(order.discountTotal)}</span></div>}
             <div className="d-flex justify-content-between"><span>Shipping</span><span>{order.shippingFee ? money(order.shippingFee) : 'FREE'}</span></div>
             <div className="d-flex justify-content-between fw-bold"><span>Total</span><span>{money(order.total)}</span></div>
             <small className="text-muted">Payment: {order.paymentMethod.toUpperCase()} · <StatusBadge status={order.paymentStatus} /></small>

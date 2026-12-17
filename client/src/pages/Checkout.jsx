@@ -15,6 +15,9 @@ export default function Checkout() {
   const [adding, setAdding] = useState(false);
   const [payment, setPayment] = useState('cod');
   const [busy, setBusy] = useState(false);
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponBusy, setCouponBusy] = useState(false);
 
   useEffect(() => {
     const def = user.addresses.find((a) => a.isDefault) || user.addresses[0];
@@ -26,6 +29,23 @@ export default function Checkout() {
 
   const itemsTotal = cart.items.reduce((s, i) => s + i.product.price * i.quantity, 0);
   const shipping = itemsTotal >= settings.freeShippingThreshold ? 0 : settings.shippingFee;
+  const couponDiscount = appliedCoupon?.discountAmount || 0;
+
+  const applyCoupon = async () => {
+    if (!couponCode.trim()) return toast.error('Enter a coupon code');
+    setCouponBusy(true);
+    try {
+      const { data } = await api.post('/coupons/validate', { code: couponCode });
+      setAppliedCoupon(data);
+      setCouponCode(data.code);
+      toast.success('Coupon applied');
+    } catch (e) {
+      setAppliedCoupon(null);
+      toast.error(errMsg(e));
+    } finally {
+      setCouponBusy(false);
+    }
+  };
 
   if (cart.items.length === 0) return <div className="container py-5 text-center">Your cart is empty. <Link to="/products">Browse products</Link></div>;
 
@@ -41,7 +61,7 @@ export default function Checkout() {
     if (!addressId) return toast.error('Select a delivery address');
     setBusy(true);
     try {
-      const { data } = await api.post('/orders', { addressId, paymentMethod: payment });
+      const { data } = await api.post('/orders', { addressId, paymentMethod: payment, couponCode: appliedCoupon?.code });
       setCart({ items: [] });
       toast.success('Order placed successfully!');
       navigate(`/orders/${data._id}`);
@@ -80,8 +100,13 @@ export default function Checkout() {
             ))}
             <hr />
             <div className="d-flex justify-content-between"><span>Items</span><span>{money(itemsTotal)}</span></div>
+            <div className="input-group input-group-sm mt-3">
+              <input className="form-control text-uppercase" placeholder="Coupon code" value={couponCode} onChange={(e) => { setCouponCode(e.target.value); setAppliedCoupon(null); }} />
+              <button type="button" className="btn btn-outline-dark" disabled={couponBusy} onClick={applyCoupon}>{couponBusy ? 'Checking…' : 'Apply'}</button>
+            </div>
+            {appliedCoupon && <div className="d-flex justify-content-between text-success small mt-2"><span>{appliedCoupon.code} applied</span><span>-{money(couponDiscount)}</span></div>}
             <div className="d-flex justify-content-between"><span>Shipping</span><span>{shipping ? money(shipping) : 'FREE'}</span></div>
-            <div className="d-flex justify-content-between fw-bold fs-5 mt-2"><span>Total</span><span>{money(itemsTotal + shipping)}</span></div>
+            <div className="d-flex justify-content-between fw-bold fs-5 mt-2"><span>Total</span><span>{money(itemsTotal - couponDiscount + shipping)}</span></div>
             <button className="btn btn-warning w-100 mt-3" disabled={busy} onClick={placeOrder}>{busy ? 'Placing order...' : 'Place order'}</button>
           </div></div>
         </div>

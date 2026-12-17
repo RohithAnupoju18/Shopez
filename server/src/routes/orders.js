@@ -11,6 +11,8 @@ const { changeStock } = require('../utils/stock');
 const { getSettings } = require('../utils/settings');
 const { pushStatus, notifyCustomer, restoreStock, shapeOrder } = require('../utils/orderFlow');
 const { isValidIndianMobile, isValidIndianPincode } = require('../utils/validation');
+const Coupon = require('../models/Coupon');
+const { quoteCoupon, claimCoupon } = require('../utils/coupons');
 
 router.use(protect, authorize('customer'));
 
@@ -42,30 +44,51 @@ router.post('/', asyncHandler(async (req, res) => {
     });
   }
   const itemsTotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const couponCode = String(req.body.couponCode || '').trim();
+  const couponQuote = couponCode ? await quoteCoupon(couponCode, items) : null;
+  const discountTotal = couponQuote ? couponQuote.discountAmount : 0;
   const shippingFee = itemsTotal >= settings.freeShippingThreshold ? 0 : settings.shippingFee;
   const paymentMethod = req.body.paymentMethod === 'online' ? 'online' : 'cod';
 
   const order = new Order({
     customer: req.user._id, items, shippingAddress: address, paymentMethod,
     paymentStatus: paymentMethod === 'online' ? 'paid' : 'pending', // online payment is simulated
-    itemsTotal, shippingFee, total: itemsTotal + shippingFee, deliveryOtp: otp(),
+    itemsTotal, discountTotal, shippingFee, total: itemsTotal - discountTotal + shippingFee,
+    coupon: couponQuote ? {
+      couponId: couponQuote.coupon._id,
+      code: couponQuote.coupon.code,
+      scope: couponQuote.coupon.scope,
+      seller: couponQuote.coupon.seller,
+      eligibleAmount: couponQuote.eligibleAmount,
+      discountAmount: couponQuote.discountAmount,
+    } : undefined,
+    deliveryOtp: otp(),
     statusHistory: [{ status: 'placed', note: 'Order placed' }],
   });
 
   // Reserve stock atomically; roll back if any item fails
   const reserved = [];
+  let couponClaimed = false;
   try {
     for (const it of items) {
       const p = await changeStock(it.product, -it.quantity, 'order', { order: order._id, user: req.user._id });
       if (!p) throw httpError(400, `Not enough stock for "${it.name}"`);
       reserved.push(it);
     }
+    if (couponQuote) {
+      const claimed = await claimCoupon(couponQuote.coupon._id);
+      if (!claimed) throw httpError(400, 'This coupon is no longer available. Please try another code.');
+      couponClaimed = true;
+    }
+    await order.save();
   } catch (err) {
     for (const it of reserved) await changeStock(it.product, it.quantity, 'cancel', { order: order._id, user: req.user._id, note: 'Checkout failed' });
+    if (couponClaimed) {
+      await Coupon.updateOne({ _id: couponQuote.coupon._id, usageCount: { $gt: 0 } }, { $inc: { usageCount: -1 } });
+    }
     throw err;
   }
 
-  await order.save();
   cart.items = [];
   await cart.save();
 
@@ -92,6 +115,9 @@ router.put('/:id/cancel', asyncHandler(async (req, res) => {
   if (!order) throw httpError(404, 'Order not found');
   if (!['placed', 'confirmed'].includes(order.status)) throw httpError(400, 'This order can no longer be cancelled');
   await restoreStock(order, 'cancel', req.user._id);
+  if (order.coupon?.couponId) {
+    await Coupon.updateOne({ _id: order.coupon.couponId, usageCount: { $gt: 0 } }, { $inc: { usageCount: -1 } });
+  }
   if (order.paymentStatus === 'paid') order.paymentStatus = 'refunded';
   pushStatus(order, 'cancelled', 'Cancelled by customer');
   await order.save();

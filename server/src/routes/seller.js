@@ -2,6 +2,8 @@ const router = require('express').Router();
 const Seller = require('../models/Seller');
 const Product = require('../models/Product');
 const Category = require('../models/Category');
+const Cart = require('../models/Cart');
+const User = require('../models/User');
 const StockLog = require('../models/StockLog');
 const Order = require('../models/Order');
 const Payout = require('../models/Payout');
@@ -21,6 +23,18 @@ router.use(asyncHandler(async (req, res, next) => {
 }));
 const approvedOnly = (req, res, next) =>
   req.seller.status === 'approved' ? next() : next(httpError(403, `Your seller account is ${req.seller.status}. Wait for admin approval.`));
+
+async function permanentlyDeleteProducts(productIds, sellerId) {
+  if (!productIds.length) return [];
+  await Promise.all([
+    Cart.updateMany({ 'items.product': { $in: productIds } }, { $pull: { items: { product: { $in: productIds } } } }),
+    User.updateMany({ wishlist: { $in: productIds } }, { $pull: { wishlist: { $in: productIds } } }),
+    StockLog.deleteMany({ product: { $in: productIds } }),
+  ]);
+  const result = await Product.deleteMany({ _id: { $in: productIds }, seller: sellerId });
+  if (result.deletedCount !== productIds.length) throw httpError(500, 'Could not delete all selected products.');
+  return productIds;
+}
 
 router.get('/profile', (req, res) => res.json(req.seller));
 router.put('/profile', asyncHandler(async (req, res) => {
@@ -185,9 +199,33 @@ router.put('/products/:id', approvedOnly, asyncHandler(async (req, res) => {
 
 router.delete('/products/:id', approvedOnly, asyncHandler(async (req, res) => {
   const p = await ownProduct(req);
-  p.isActive = false; // soft delete keeps order history intact
-  await p.save();
-  res.json({ message: 'Product deactivated' });
+  if (await Order.exists({ 'items.product': p._id })) {
+    throw httpError(400, 'This product has order history and cannot be permanently deleted. Deactivate it instead.');
+  }
+
+  await permanentlyDeleteProducts([p._id], req.user._id);
+  res.json({ message: 'Product deleted' });
+}));
+
+router.post('/products/bulk-delete', approvedOnly, asyncHandler(async (req, res) => {
+  const ids = req.body.ids;
+  if (!Array.isArray(ids) || ids.length === 0) throw httpError(400, 'Select at least one product to delete.');
+  if (ids.length > 100) throw httpError(400, 'You can delete up to 100 products at a time.');
+  if (ids.some((id) => typeof id !== 'string' || !/^[a-f\d]{24}$/i.test(id))) {
+    throw httpError(400, 'One or more selected product IDs are invalid.');
+  }
+  const productIds = [...new Set(ids)];
+  if (productIds.length !== ids.length) throw httpError(400, 'Duplicate product IDs were submitted.');
+
+  const products = await Product.find({ _id: { $in: productIds }, seller: req.user._id }).select('_id name').lean();
+  if (products.length !== productIds.length) throw httpError(404, 'One or more selected products were not found in your catalog.');
+
+  const orderedIds = await Order.distinct('items.product', { 'items.product': { $in: productIds } });
+  const orderedSet = new Set(orderedIds.map(String));
+  const blockedProducts = products.filter((p) => orderedSet.has(String(p._id))).map((p) => ({ id: p._id, name: p.name }));
+  const deletableIds = products.filter((p) => !orderedSet.has(String(p._id))).map((p) => p._id);
+  const deletedIds = await permanentlyDeleteProducts(deletableIds, req.user._id);
+  res.json({ deleted: deletedIds.length, deletedIds, blockedProducts });
 }));
 
 // ---------- Inventory ----------

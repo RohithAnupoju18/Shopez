@@ -23,6 +23,17 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  useEffect(() => {
+    const syncAccount = (event) => {
+      if (event.key !== null && event.key !== 'shopez_token') return;
+      setUser(null);
+      setLoading(true);
+      refresh();
+    };
+    window.addEventListener('storage', syncAccount);
+    return () => window.removeEventListener('storage', syncAccount);
+  }, [refresh]);
+
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
     localStorage.setItem('shopez_token', data.token);
