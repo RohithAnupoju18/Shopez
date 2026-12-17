@@ -1,0 +1,15 @@
+body { background: #f6f7fb; }
+.brand { font-weight: 800; letter-spacing: .5px; }
+.brand span { color: #ff7a00; }
+.product-card { transition: transform .15s, box-shadow .15s; height: 100%; }
+.product-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.12); }
+.product-img { aspect-ratio: 1/1; object-fit: cover; width: 100%; background: #eee; }
+.hero-img { height: 320px; object-fit: cover; filter: brightness(.6); }
+.sidebar { min-height: calc(100vh - 56px); background: #fff; border-right: 1px solid #e5e7eb; }
+.sidebar .nav-link { color: #374151; border-radius: .5rem; margin-bottom: 2px; }
+.sidebar .nav-link.active { background: #fff3e6; color: #ff7a00; font-weight: 600; }
+.stat-card { border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.stat-card .value { font-size: 1.7rem; font-weight: 700; }
+.wish-btn { position: absolute; top: 8px; right: 8px; z-index: 2; }
+.timeline-item { border-left: 3px solid #ff7a00; padding-left: 12px; margin-bottom: 10px; }
+.pointer { cursor: pointer; }
