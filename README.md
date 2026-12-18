@@ -42,6 +42,9 @@ npm run server               # API -> http://localhost:5001
 npm run client               # App -> http://localhost:5173
 ```
 
+## Deploy to Render
+The repository includes a Render Blueprint (`render.yaml`) that builds the React client and serves it with the API from one web service. To deploy, create a MongoDB Atlas database, allow connections from Render in Atlas Network Access, then create a Blueprint in Render from this repository. Set the prompted `MONGO_URI` environment variable to the Atlas connection string; Render generates `JWT_SECRET` automatically. The service becomes healthy at `/api/health` once MongoDB is connected.
+
 > **Warning:** `npm run seed` deletes all ShopEZ application collections in the configured database before inserting demo data. Do not run it against a database containing data you want to keep.
 
 The API health endpoint (`/api/health`) reports whether MongoDB is connected. The storefront loads products from the configured database; an empty product collection appears as an empty catalog.
